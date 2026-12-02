@@ -3,7 +3,6 @@
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from desktop.api_client.rest_client import RestApiClient
+from desktop.views.choices import ChoiceBox
 from desktop.views.common import ActionRunner, WorkspacePage, plain_label
 
 
@@ -36,7 +36,7 @@ class SalonAdminTab(WorkspacePage):
         self.role = role
         self.salon_id = str(salon_id or "")
         self._catalog_id = ""
-        self.salon = QComboBox()
+        self.salon = ChoiceBox()
         self.salon.setAccessibleName("Выбранный салон")
         self.refresh_button = QPushButton("Обновить справочник")
         self.new_salon = QPushButton("Новый салон")

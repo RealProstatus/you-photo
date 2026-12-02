@@ -1,4 +1,5 @@
 import { request, setText, uploadPhoto } from "./api.js";
+import { syncChoices } from "./choices.js";
 
 const intervalMs = 5000;
 const orderList = document.querySelector("[data-orders]");
@@ -92,6 +93,7 @@ function refreshPhotos(order) {
         links.push(empty);
     }
     list.replaceChildren(...links);
+    syncChoices(detail);
 }
 
 function renderDetail(order) {
@@ -135,13 +137,14 @@ if (detail || orderList) {
 
 const clarificationForm = detail?.querySelector("[data-clarification-form]");
 if (clarificationForm) {
+    syncChoices(clarificationForm);
     let replacement = null;
     const photoInput = clarificationForm.elements.namedItem("file");
     const errorMessage = clarificationForm.querySelector("[data-clarification-error]");
     clarificationForm.addEventListener("submit", async event => {
         event.preventDefault();
         const agree = event.submitter?.value === "agree";
-        const buttons = Array.from(clarificationForm.querySelectorAll("button"));
+        const buttons = Array.from(clarificationForm.querySelectorAll("button[type=submit]"));
         const selectedPhoto = clarificationForm.elements.namedItem("photo_id").value;
         const file = photoInput.files[0];
         if (!agree && (!file || !selectedPhoto)) {
@@ -149,6 +152,9 @@ if (clarificationForm) {
             return;
         }
         buttons.forEach(button => { button.disabled = true; });
+        const original = clarificationForm.elements.namedItem("photo_id");
+        original.disabled = true;
+        syncChoices(clarificationForm);
         setText(errorMessage, "");
         try {
             if (replacement && (agree || replacement.file !== file)) {
@@ -175,6 +181,8 @@ if (clarificationForm) {
             setText(errorMessage, error.message);
         } finally {
             buttons.forEach(button => { button.disabled = false; });
+            original.disabled = false;
+            syncChoices(clarificationForm);
         }
     });
 }

@@ -33,7 +33,7 @@
             {% csrf_token %}
             <div class="field">
               <label for="original-photo">Какую фотографию заменить</label>
-              <select name="photo_id" id="original-photo">
+              <select name="photo_id" id="original-photo" data-choice>
                 {% for photo in photos %}<option value="{{ photo.id }}">{{ photo.original_name }}</option>{% endfor %}
               </select>
             </div>

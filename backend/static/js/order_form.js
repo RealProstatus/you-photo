@@ -1,4 +1,5 @@
 import { money, request, setText, uploadPhoto } from "./api.js";
+import { syncChoices } from "./choices.js";
 
 const editor = document.querySelector("[data-order-editor]");
 const form = editor.querySelector("#order-form");
@@ -45,6 +46,7 @@ function updateControls() {
         row.querySelector("[data-remove-photo]").disabled = busy;
         row.querySelector("[data-copy-settings]").hidden = rows.children.length < 2;
     }
+    syncChoices(editor);
 }
 
 function option(value, label) {
@@ -261,9 +263,12 @@ async function loadCatalog() {
             request("salons/"), request("services/"),
         ]);
         services = availableServices.filter(service => service.service_type !== "document_photo");
-        pickup.append(...salons.filter(salon => salon.is_active !== false).map(salon =>
-            option(salon.id, salon.name + " · " + salon.address)
-        ));
+        pickup.append(...salons.filter(salon => salon.is_active !== false).map(salon => {
+            const entry = option(salon.id, salon.name + " · " + salon.address);
+            entry.dataset.title = salon.name;
+            entry.dataset.detail = salon.address;
+            return entry;
+        }));
         catalogReady = services.length > 0;
         if (services.length === 0) setText(orderError, "Сейчас нет доступных услуг печати.");
         else if (pickup.options.length <= 1) setText(orderError, "Сейчас нет доступных салонов выдачи.");

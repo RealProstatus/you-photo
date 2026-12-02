@@ -3,13 +3,11 @@
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
-    QInputDialog,
     QLineEdit,
     QPushButton,
     QSplitter,
@@ -20,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from desktop.presenters.order_queue_presenter import OrderQueuePresenter
+from desktop.views.choices import ChoiceBox, choose_item
 from desktop.views.common import ActionRunner, WorkspacePage, plain_label
 
 STATUS_CHOICES = {
@@ -58,12 +57,12 @@ class OrderQueueTab(WorkspacePage):
         self.search.setObjectName("orderSearch")
         self.search.setPlaceholderText("Номер заказа")
         self.search.setAccessibleName("Поиск по номеру заказа")
-        self.status_filter = QComboBox()
+        self.status_filter = ChoiceBox()
         self.status_filter.setAccessibleName("Фильтр по статусу")
         self.status_filter.addItem("Все статусы", "")
         for value, label in STATUS_CHOICES.items():
             self.status_filter.addItem(label, value)
-        self.salon_filter = QComboBox()
+        self.salon_filter = ChoiceBox()
         self.salon_filter.setAccessibleName("Фильтр по салону")
         self.salon_filter.addItem("Все салоны", "")
         self.salon_filter.setVisible(role == "ADMIN")
@@ -87,7 +86,7 @@ class OrderQueueTab(WorkspacePage):
         self.items.setAccessibleName("Позиции и история заказа")
         self.items.setMaximumHeight(160)
 
-        self.transition = QComboBox()
+        self.transition = ChoiceBox()
         self.comment = QLineEdit()
         self.comment.setPlaceholderText("Причина брака или уточнения")
         self.status_button = QPushButton("Изменить статус")
@@ -322,8 +321,8 @@ class OrderQueueTab(WorkspacePage):
             if not names:
                 self.message("Нет готовых принтеров. Проверьте подключение и бумагу.", error=True)
                 return
-            name, accepted = QInputDialog.getItem(self, "Печать", "Принтер", names, 0, False)
-            if accepted:
+            name = choose_item(self, "Печать", "Принтер", names)
+            if name is not None:
                 self.run(
                     lambda: self.presenter.print_order(order_id, name),
                     lambda ids: self.message(f"Отправлено заданий на печать: {len(ids)}."),
@@ -346,15 +345,13 @@ class OrderQueueTab(WorkspacePage):
             if not by_label:
                 self.message("Нет активных салонов для назначения.", error=True)
                 return
-            label, ok = QInputDialog.getItem(
+            label = choose_item(
                 self,
                 "Переназначение заказа",
                 "Салон-исполнитель",
                 list(by_label),
-                0,
-                False,
             )
-            if ok:
+            if label is not None:
                 self.run(
                     lambda: self.presenter.api.reassign_order(order_id, by_label[label], comment),
                     self._saved,
