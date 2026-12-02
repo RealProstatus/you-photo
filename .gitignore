@@ -58,3 +58,7 @@ htmlcov/
 *.swo
 Thumbs.db
 .DS_Store
+
+# Local deployment environment
+.env.*
+!.env.example

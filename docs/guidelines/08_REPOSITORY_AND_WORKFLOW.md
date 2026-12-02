@@ -64,7 +64,7 @@
    - Рабочий PR направляется в `develop`. Для релизов и хотфиксов см. [соглашения Git Flow](09_GIT_FLOW_AND_PR_HISTORY.md).
    - В описании PR указываются реализованные требования (`U-C-*`, `U-M-*`, `U-A-*`, `S-*`), сценарии (`US-01..US-08`) и способ их проверки.
 3. **Автоматическая проверка CI (`GitHub Actions`)**:
-   - Целевой пайплайн `.github/workflows/ci.yml` запускается при открытии или обновлении PR. В текущем срезе workflow отсутствует. Состав проверок:
+   - Целевой пайплайн `.github/workflows/ci.yml` запускается при открытии или обновлении PR. Состав проверок:
      - проверка стиля и статический анализ кода линтером (`ruff check .`);
      - проверка применения миграций (`python backend/manage.py makemigrations --check --dry-run`);
      - прогон полного набора тестов (`pytest`).
@@ -113,7 +113,7 @@
 
 ### 6.1. Окружения проекта
 1. **`Dev` (Локальная среда разработки)**:
-   - В текущей ветке для локальной работы используются виртуальное окружение Python и `pytest`. Docker Compose входит в целевой состав стенда.
+   - В текущей ветке для локальной работы используются виртуальное окружение Python и `pytest`. Для стенда предусмотрен Docker Compose.
    - Допускается использование `USE_MINIO=False` (локальное хранилище) и `YOUPHOTO_HARDWARE_MOCK=True` (эмуляция камеры и принтера).
 2. **`Test / Staging` (Тестовый стенд)**:
    - Серверные компоненты в контейнерах `Docker Compose` на Linux (`PostgreSQL`, `MinIO`, `Django + Gunicorn`, `Background Worker`, `Nginx` с HTTPS/TLS).
@@ -141,5 +141,5 @@
 python backend/manage.py purge_expired_photos
 ```
 
-Команда `seed_initial_data`, Docker Compose и сборка через спецификацию PyInstaller
-входят в [план разработки](../DEVELOPMENT_PLAN.md).
+Начальное наполнение, Docker Compose и сборка через спецификацию PyInstaller
+описаны в [инструкции развёртывания](../DEPLOYMENT.md).

@@ -6,6 +6,7 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -50,33 +51,29 @@ class RetentionCleanupJob:
         """
         now = timezone.now()
         cutoff = now - timedelta(days=self.retention_days)
-        expired_photos = (
-            PhotoFile.objects.select_related("order")
-            .filter(is_deleted_from_storage=False)
-            .filter(
-                Q(delete_after__isnull=False, delete_after__lte=now)
-                | Q(
-                    order__status=OrderStatus.COMPLETED,
-                    order__completed_at__isnull=False,
-                    order__completed_at__lte=cutoff,
-                )
-            )
+        expired = (
+            Q(order__status=OrderStatus.COMPLETED, order__completed_at__lte=cutoff)
+            | Q(order__isnull=True, uploaded_at__lte=now - timedelta(days=1))
         )
+        photo_ids = PhotoFile.objects.filter(
+            expired, is_deleted_from_storage=False,
+        ).values_list("pk", flat=True)
 
         purged_count = 0
-        for photo in expired_photos:
-            try:
-                self.file_storage.delete_photo(photo.file_key)
-            except Exception:
-                logger.exception(
-                    "Не удалось удалить файл %s (PhotoFile %s) из хранилища.",
-                    photo.file_key,
-                    photo.id,
-                )
-                continue
-
-            photo.is_deleted_from_storage = True
-            photo.save(update_fields=["is_deleted_from_storage"])
-            purged_count += 1
-
+        for photo_id in list(photo_ids):
+            with transaction.atomic():
+                photo = PhotoFile.objects.select_for_update().filter(
+                    pk=photo_id, is_deleted_from_storage=False,
+                ).first()
+                if photo is None or not PhotoFile.objects.filter(expired, pk=photo_id).exists():
+                    continue
+                try:
+                    self.file_storage.delete_photo(photo.file_key)
+                except Exception:  # noqa: BLE001 - retry this object on the next cleanup
+                    logger.warning("Photo cleanup failed for a stored object.")
+                    continue
+                photo.is_deleted_from_storage = True
+                photo.deleted_at = now
+                photo.save(update_fields=["is_deleted_from_storage", "deleted_at"])
+                purged_count += 1
         return purged_count

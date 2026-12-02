@@ -40,6 +40,7 @@ class Salon(models.Model):
     address = models.CharField(max_length=255, verbose_name="Адрес")
     is_active = models.BooleanField(default=True, db_index=True, verbose_name="Активен")
     current_load = models.PositiveIntegerField(default=0, verbose_name="Текущая загрузка")
+    archived_at = models.DateTimeField(null=True, blank=True, editable=False)
     delivery_cost = models.DecimalField(
         max_digits=10,
         decimal_places=2,
@@ -737,6 +738,7 @@ class PhotoFile(models.Model):
         blank=True,
         verbose_name="Удалить после",
     )
+    deleted_at = models.DateTimeField(null=True, blank=True, editable=False)
     is_deleted_from_storage = models.BooleanField(
         default=False,
         db_index=True,

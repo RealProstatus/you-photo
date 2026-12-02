@@ -149,6 +149,22 @@ class ServiceAdmin(admin.ModelAdmin):
     filter_horizontal = ("salons",)
 
 
+class ReadOnlyOrderAdmin(admin.ModelAdmin):
+    """Expose order records for audit without bypassing the workflow."""
+
+    def has_add_permission(self, request) -> bool:
+        """Reserve creation for order services."""
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        """Prevent edits outside authorized status and catalog operations."""
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        """Keep order and history records available for audit."""
+        return False
+
+
 class OrderItemInline(admin.TabularInline):
     """Inline editor for ``OrderItem`` inside ``OrderAdmin``."""
 
@@ -166,7 +182,7 @@ class OrderStatusHistoryInline(admin.TabularInline):
 
 
 @admin.register(Order)
-class OrderAdmin(admin.ModelAdmin):
+class OrderAdmin(ReadOnlyOrderAdmin):
     """Admin configuration for ``Order``."""
 
     list_display = (
@@ -186,7 +202,7 @@ class OrderAdmin(admin.ModelAdmin):
 
 
 @admin.register(PhotoFile)
-class PhotoFileAdmin(admin.ModelAdmin):
+class PhotoFileAdmin(ReadOnlyOrderAdmin):
     """Admin configuration for ``PhotoFile``."""
 
     list_display = (
@@ -204,7 +220,7 @@ class PhotoFileAdmin(admin.ModelAdmin):
 
 
 @admin.register(OrderItem)
-class OrderItemAdmin(admin.ModelAdmin):
+class OrderItemAdmin(ReadOnlyOrderAdmin):
     """Admin configuration for ``OrderItem``."""
 
     list_display = (
@@ -220,7 +236,7 @@ class OrderItemAdmin(admin.ModelAdmin):
 
 
 @admin.register(OrderStatusHistory)
-class OrderStatusHistoryAdmin(admin.ModelAdmin):
+class OrderStatusHistoryAdmin(ReadOnlyOrderAdmin):
     """Admin configuration for ``OrderStatusHistory``."""
 
     list_display = ("order", "old_status", "new_status", "actor", "changed_at")

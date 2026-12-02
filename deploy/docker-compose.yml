@@ -1,0 +1,125 @@
+name: youphoto
+
+x-application: &application
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile.backend
+  environment:
+    DEBUG: "False"
+    SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the deployment environment}
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set the real HTTPS host}
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?Set the HTTPS origin}
+    DATABASE_URL: ${DATABASE_URL:?Set the deployment PostgreSQL URL using hostname db}
+    USE_MINIO: "True"
+    MINIO_ENDPOINT_URL: http://minio:9000
+    MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY}
+    MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY}
+    MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-youphoto-orders}
+    SESSION_COOKIE_SECURE: "True"
+    CSRF_COOKIE_SECURE: "True"
+    SECURE_SSL_REDIRECT: "True"
+    NUM_PROXIES: "1"
+    SECURE_HSTS_SECONDS: "31536000"
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-YouPhotoOrderBot}
+    TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+    TELEGRAM_BIND_TOKEN_TTL_MINUTES: "15"
+  depends_on:
+    db:
+      condition: service_healthy
+    minio:
+      condition: service_started
+  networks: [private]
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-youphoto}
+      POSTGRES_USER: ${POSTGRES_USER:-youphoto}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  minio:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.minio
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY}
+    volumes:
+      - objects:/data
+    networks: [private]
+
+  migrate:
+    <<: *application
+    command: ["/bin/sh", "-ec", "python manage.py migrate --noinput && python manage.py collectstatic --noinput"]
+    volumes:
+      - static:/app/backend/staticfiles
+
+  backend:
+    <<: *application
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request; r = urllib.request.Request('http://127.0.0.1:8000/health/', headers={'X-Forwarded-Proto': 'https', 'Host': os.environ['ALLOWED_HOSTS'].split(',')[0].strip()}); urllib.request.urlopen(r, timeout=3).close()"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [private, outbound]
+    restart: unless-stopped
+
+  notifications:
+    <<: *application
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "manage.py", "send_queued_notifications", "--watch"]
+    networks: [private, outbound]
+    restart: unless-stopped
+
+  cleanup:
+    <<: *application
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["/bin/sh", "-c", "while true; do python manage.py purge_expired_photos; sleep 86400; done"]
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:stable-alpine
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${HTTPS_BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-80}:80"
+      - "${HTTPS_BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${YOUPHOTO_TLS_DIR:?Set the certificate directory}:/etc/nginx/tls:ro
+      - static:/srv/static:ro
+    networks: [outbound]
+    restart: unless-stopped
+
+networks:
+  private:
+    internal: true
+  outbound:
+
+volumes:
+  postgres:
+  objects:
+  static:

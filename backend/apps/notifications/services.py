@@ -34,11 +34,11 @@ class TelegramBotBinder:
 
         Args:
             token_ttl_minutes: Token lifetime in minutes. Defaults to
-                ``settings.TELEGRAM_BIND_TOKEN_TTL_MINUTES`` (30).
+                ``settings.TELEGRAM_BIND_TOKEN_TTL_MINUTES`` (15).
             bot_username: Telegram bot username without leading ``@``.
         """
         if token_ttl_minutes is None:
-            self.token_ttl_minutes = int(getattr(settings, "TELEGRAM_BIND_TOKEN_TTL_MINUTES", 30))
+            self.token_ttl_minutes = int(getattr(settings, "TELEGRAM_BIND_TOKEN_TTL_MINUTES", 15))
         else:
             self.token_ttl_minutes = int(token_ttl_minutes)
 
@@ -263,23 +263,14 @@ class AppriseNotificationService(INotificationService):
         try:
             ap = apprise.Apprise()
             if not ap.add(target_url):
-                logger.warning(
-                    "Apprise отклонил конфигурацию Telegram-канала для chat_id=%s.",
-                    chat_id,
-                )
+                logger.warning("Telegram notification configuration was rejected.")
                 return False
             delivered = bool(ap.notify(title=message.title, body=message.body))
             if not delivered:
-                logger.warning(
-                    "Не удалось доставить Telegram-уведомление для chat_id=%s.",
-                    chat_id,
-                )
+                logger.warning("Telegram notification delivery failed.")
             return delivered
-        except Exception:
-            logger.exception(
-                "Исключение при отправке Telegram-уведомления для chat_id=%s.",
-                chat_id,
-            )
+        except Exception:  # noqa: BLE001 - shield order actions from the notification provider
+            logger.warning("Telegram notification provider could not be reached.")
             return False
 
     def send_custom(self, message: NotificationMessage) -> bool:
