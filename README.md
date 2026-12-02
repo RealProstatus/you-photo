@@ -39,39 +39,70 @@
 
 - [История разработки и результаты проверок](docs/DEVELOPMENT_HISTORY.md)
 - [План разработки и матрица приёмки](docs/DEVELOPMENT_PLAN.md)
-- [Подготовка стенда и развёртывание](docs/DEPLOYMENT.md)
+- [Подробная инструкция по запуску](docs/DEPLOYMENT.md)
 
 ## Локальный запуск
 
-Из корня репозитория в терминале macOS или Linux. Требуется Python 3.11+.
+Веб-кабинет и REST API запускаются вместе. Клиент открывает сайт в браузере.
+Сотрудник запускает АРМ отдельно и подключает его к API этого же сервера.
+Сначала [получите нужную версию проекта](docs/DEPLOYMENT.md#получение-проекта).
+Все команды выполняются из корня репозитория.
+
+### Без Docker
+
+Для быстрой демонстрации нужны Python 3.11+, SQLite и локальное хранилище
+файлов. Команды для macOS и Linux приведены ниже. Для Windows используйте
+[вариант для PowerShell](docs/DEPLOYMENT.md#без-docker-на-windows).
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-export USE_SQLITE=True USE_MINIO=False
+export DEBUG=True USE_SQLITE=True USE_MINIO=False
+export SECURE_SSL_REDIRECT=False SESSION_COOKIE_SECURE=False CSRF_COOKIE_SECURE=False
 python backend/manage.py migrate
 python backend/manage.py seed_initial_data
-python backend/manage.py check
+python backend/manage.py createsuperuser
 python backend/manage.py runserver
 ```
 
-Клиентский портал доступен по `http://127.0.0.1:8000/`. Команда
-`seed_initial_data` добавляет учебный каталог только для демонстрации.
-После `python backend/manage.py createsuperuser` можно войти в АРМ
-как администратор и создать менеджеров с привязкой к салонам.
-Для Telegram запустите в отдельном терминале
-`python backend/manage.py send_queued_notifications --watch`.
-Используйте синтетические данные и [шаблон окружения](.env.example).
+Веб-кабинет доступен по `http://127.0.0.1:8000/`, API — по
+`http://127.0.0.1:8000/api/v1`. Команда `seed_initial_data` добавляет учебные
+салоны, услуги и оборудование. Учётные записи сотрудников создаёт администратор.
 
-Для АРМ на Windows установите `requirements-desktop.txt`, задайте
-`YOUPHOTO_API_BASE_URL` и выполните `python -m desktop.main`.
-Для проверки без устройств задайте `YOUPHOTO_HARDWARE_MOCK=True`.
+### С Docker Compose
+
+Этот вариант поднимает Django, PostgreSQL, MinIO, Nginx и фоновые процессы.
+Сначала [подготовьте HTTPS и `.env.deploy`](docs/DEPLOYMENT.md#подготовка-локального-https).
+Затем запустите контейнеры, добавьте учебный каталог и создайте администратора.
+
+```bash
+docker compose --env-file .env.deploy -f deploy/docker-compose.yml config --quiet
+docker compose --env-file .env.deploy -f deploy/docker-compose.yml up --build -d
+docker compose --env-file .env.deploy -f deploy/docker-compose.yml ps -a
+docker compose --env-file .env.deploy -f deploy/docker-compose.yml exec backend python manage.py seed_initial_data
+docker compose --env-file .env.deploy -f deploy/docker-compose.yml exec backend python manage.py createsuperuser
+```
+
+При локальной настройке веб-кабинет доступен по `https://localhost/`,
+API — по `https://localhost/api/v1`. Для остановки выполните
+`docker compose --env-file .env.deploy -f deploy/docker-compose.yml stop`.
+
+### АРМ сотрудника
+
+На Windows запустите `YouPhoto.exe` из артефакта `YouPhoto-Windows` или установите
+`requirements-desktop.txt` и выполните `python -m desktop.main`. Укажите адрес API
+через `YOUPHOTO_API_BASE_URL`. Для демонстрации без камеры и принтера задайте
+`YOUPHOTO_HARDWARE_MOCK=True`. После входа администратор может добавить менеджера
+и привязать его к салону. Подробнее о [настройке АРМ](docs/DEPLOYMENT.md#арм-windows)
+и [проверке первого заказа](docs/DEPLOYMENT.md#первый-заказ).
+
+### Автоматические проверки
 
 ```bash
 ruff check .
 python backend/manage.py makemigrations --check --dry-run
-pytest
+python -m pytest tests/unit tests/integration tests/e2e
 ```
 
 Соответствие автоматических тестов спецификации и отдельные проверки
