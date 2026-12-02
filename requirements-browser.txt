@@ -1,0 +1,2 @@
+# Optional browser suite for the real checkout UI
+playwright==1.65.3
