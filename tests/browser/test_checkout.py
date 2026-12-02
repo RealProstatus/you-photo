@@ -98,10 +98,7 @@ def test_customer_checkout_on_desktop(desktop_page, live_server, scenario):
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def record_failed_response(response):
-        response_type = response.request.resource_type
-        if response.status >= 500 or (
-            response.status == 404 and response_type in {"document", "script", "stylesheet"}
-        ):
+        if response.status == 404 or response.status >= 500:
             failed_responses.append(f"{response.status} {response.url}")
 
     page.on("response", record_failed_response)
