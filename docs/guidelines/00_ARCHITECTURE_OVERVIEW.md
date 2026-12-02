@@ -87,7 +87,7 @@
 
 ## 4. Контракты межмодульных интерфейсов (`system_overview.puml`)
 
-1. **`IBackendApi`** — целевой контракт для веба и АРМ. Серверный REST API использует доменные сервисы, а АРМ обращается к нему через `RestApiClient`. В текущей ветке подключены только Django Admin и маршруты Telegram, а также выдача dev-медиа при `DEBUG=True`.
+1. **`IBackendApi`** — целевой контракт для веба и АРМ. Серверный REST API использует доменные сервисы, а АРМ обращается к нему через `RestApiClient`. Маршруты заказов, справочников и доступа к оригиналам подключены под `/api/v1/`. Публичная раздача оригиналов через `MEDIA_URL` отключена.
 2. **`IFileStorage`** — реализуется в `backend/apps/storage/services.py` (`MinioFileStorage` с поддержкой локального S3/MinIO и fallback на файловое хранилище в тестах).
 3. **`INotificationService`** — реализуется в `backend/apps/notifications/services.py` (`AppriseNotificationService`).
 4. **`ICameraService`** и **`IPrinterService`** — целевые контракты `desktop/hardware/`. Предусмотрены USB-импорт, ручная рамка кадрирования, печать через драйверы Windows и эмуляция для автотестов. Приёмка оборудования проводится на Windows с реальной камерой и принтером.

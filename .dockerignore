@@ -1,0 +1,14 @@
+.git
+.github
+.codegraph
+.venv
+venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/db.sqlite3
+backend/media
+backend/staticfiles
+.env
+.env.*
+deploy/tls
