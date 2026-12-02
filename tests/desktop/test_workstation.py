@@ -35,6 +35,17 @@ def _client(live_server, user):
     return api
 
 
+def _assert_tab_labels_fit(window):
+    window.resize(window.minimumSize())
+    tab_bar = window.tabs.tabBar()
+    assert not tab_bar.drawBase()
+    assert tab_bar.elideMode() == Qt.TextElideMode.ElideNone
+    assert all(
+        tab_bar.tabRect(index).width() > tab_bar.fontMetrics().horizontalAdvance(tab_bar.tabText(index))
+        for index in range(tab_bar.count())
+    )
+
+
 def test_staff_login_nonblocking_queue_and_restricted_client(
     qtbot, live_server, scenario, tmp_path
 ):
@@ -59,6 +70,7 @@ def test_staff_login_nonblocking_queue_and_restricted_client(
     window, runner = _window(qtbot, api, tmp_path)
     tabs = [window.tabs.tabText(i) for i in range(window.tabs.count())]
     assert tabs == ["Очередь заказов", "Фото на документы", "Мой салон"]
+    _assert_tab_labels_fit(window)
     assert window.queue.timer.interval() == 5000
     assert not window.queue.reassign_button.isVisible()
     # The operation is deliberately simple but must run on a background native thread.
@@ -173,6 +185,7 @@ def test_admin_reassigns_and_confirms_catalog_rerouting(
     window, runner = _window(qtbot, api, tmp_path)
     assert window.documents is None
     assert window.employees is not None
+    _assert_tab_labels_fit(window)
     order_id = flow.order.pk
     window.queue.table.selectRow(0)
     qtbot.waitUntil(lambda: window.queue.reassign_button.isEnabled(), timeout=8000)

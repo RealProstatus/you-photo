@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
 from desktop.api_client.rest_client import RestApiClient
@@ -40,6 +40,12 @@ class MainWindow(QMainWindow):
         layout.addWidget(header)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("workspaceTabs")
+        tab_bar = self.tabs.tabBar()
+        tab_bar.setObjectName("workspaceTabBar")
+        tab_bar.setDrawBase(False)
+        tab_bar.setExpanding(False)
+        tab_bar.setElideMode(Qt.TextElideMode.ElideNone)
+        tab_bar.setUsesScrollButtons(True)
         layout.addWidget(self.tabs)
         self.setCentralWidget(root)
         self.printer = WindowsPrinterService()
