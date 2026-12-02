@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Профиль · YouPhoto{% endblock %}
+{% block content %}
+  <h1>Профиль</h1>
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <section class="surface" aria-label="Контактные данные">
+        <dl class="facts">
+          <div><dt>Имя</dt><dd>{{ user.name }}</dd></div>
+          <div><dt>Телефон</dt><dd>{{ user.phone }}</dd></div>
+          <div><dt>Электронная почта</dt><dd>{{ user.email }}</dd></div>
+        </dl>
+      </section>
+      {% if not user.pdn_consent_at %}
+        <section class="surface" aria-labelledby="consent-title">
+          <h2 id="consent-title">Согласие на обработку данных</h2>
+          <p>Подтвердите согласие, чтобы загружать фотографии и оформлять заказы.</p>
+          <form method="post" class="form-stack">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <div class="field-check">
+              <label>{{ consent_form.pdn_consent }} {{ consent_form.pdn_consent.label }}</label>
+              {{ consent_form.pdn_consent.errors }}
+            </div>
+            <button type="submit" class="button secondary">Сохранить согласие</button>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+    <div class="col-lg-6">
+      <section class="surface" aria-labelledby="notifications-title">
+        <h2 id="notifications-title">Уведомления в Telegram</h2>
+        {% if user.telegram_chat_id %}
+          <p>Уведомления подключены.</p>
+        {% else %}
+          <p>Получайте сообщения, когда изменится статус заказа.</p>
+        {% endif %}
+        <form data-telegram action="{% url 'notifications:telegram-bind-link' %}" method="post">
+          {% csrf_token %}
+          <button type="submit" class="button secondary">
+            {% if user.telegram_chat_id %}Подключить другой аккаунт{% else %}Получить ссылку для подключения{% endif %}
+          </button>
+        </form>
+        <p data-telegram-message role="status"></p>
+        <a data-telegram-link hidden target="_blank" rel="noopener noreferrer">Открыть бота в Telegram</a>
+      </section>
+    </div>
+  </div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/account.js' %}"></script>{% endblock %}

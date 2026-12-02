@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Слишком много попыток · YouPhoto{% endblock %}
+{% block content %}
+  <section class="surface auth-panel" aria-labelledby="page-title">
+    <h1 id="page-title">Слишком много попыток</h1>
+    <p>Повторите попытку через {{ retry_after }} с.</p>
+    <a class="button secondary" href="{{ return_path }}">Вернуться к форме</a>
+  </section>
+{% endblock %}

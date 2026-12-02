@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Мои заказы · YouPhoto{% endblock %}
+{% block content %}
+  <div class="title-row">
+    <h1>Мои заказы</h1>
+    {% if orders %}<a class="button" href="{% url 'web:order_create' %}">Оформить заказ</a>{% endif %}
+  </div>
+  {% if orders %}
+    <section class="surface order-list" data-orders aria-label="Мои заказы">
+      {% for order in orders %}
+        <article class="order-row" data-order-id="{{ order.id }}">
+          <div>
+            <a class="order-link" href="{% url 'web:order_detail' order.id %}">Заказ {{ order.order_number }}</a>
+            <p class="hint">{{ order.created_at|date:"j E Y" }} · {{ order.pickup_salon.name }}</p>
+          </div>
+          <span class="status-chip" data-order-status="{{ order.status }}">{{ order.get_status_display }}</span>
+          <span class="price-inline">{{ order.total_price }} ₽</span>
+        </article>
+      {% endfor %}
+    </section>
+    <p class="toast-message" data-status-toast role="status" hidden></p>
+  {% else %}
+    <section class="surface empty-state">
+      <p>У вас пока нет заказов.</p>
+      <a class="button" href="{% url 'web:order_create' %}">Оформить заказ</a>
+    </section>
+  {% endif %}
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/status_poller.js' %}"></script>{% endblock %}

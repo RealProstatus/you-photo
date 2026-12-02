@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Новый заказ · YouPhoto{% endblock %}
+{% block content %}
+  <h1>Новый заказ</h1>
+  <div class="row g-4" data-order-editor data-order-list-url="{% url 'web:orders' %}">
+    <div class="col-lg-8">
+      <section class="surface photo-workspace" aria-labelledby="photo-title">
+        <h2 id="photo-title">Фотографии и печать</h2>
+        <label class="upload-zone">
+          <span>Добавить фотографии</span>
+          <small id="file-help">JPEG, PNG, HEIC или TIFF. До 50 МБ на файл.</small>
+          <input type="file" id="order-photos" multiple
+                 accept=".jpg,.jpeg,.png,.heic,.heif,.tiff,.tif"
+                 aria-describedby="file-help">
+        </label>
+        <progress data-upload-progress hidden max="100" aria-label="Ход загрузки"></progress>
+        <ul class="feedback" data-upload-errors aria-live="polite"></ul>
+        <div data-photo-rows></div>
+        {{ draft_photos|json_script:"draft-photos" }}
+        <p data-empty-draft class="hint">Добавьте фотографии, чтобы выбрать параметры печати.</p>
+      </section>
+    </div>
+    <div class="col-lg-4">
+      <form class="surface order-summary form-stack" id="order-form">
+        {% csrf_token %}
+        <h2>Самовывоз</h2>
+        <div class="field">
+          <label for="pickup-salon">Салон выдачи</label>
+          <select id="pickup-salon" name="pickup_salon_id" required disabled>
+            <option value="">Выберите салон</option>
+          </select>
+        </div>
+        <div class="total-row">
+          <span>Итого</span>
+          <output data-order-total aria-live="polite">—</output>
+        </div>
+        <p class="hint">Оплата при получении.</p>
+        <p data-order-error class="feedback" role="status"></p>
+        <button class="button" data-confirm-order type="submit" disabled>Подтвердить заказ</button>
+        <button class="button secondary" data-cancel-order type="button" disabled>Отменить заказ</button>
+      </form>
+    </div>
+  </div>
+
+  <template id="photo-row-template">
+    <article class="photo-row">
+      <div class="photo-heading">
+        <h3 data-photo-name></h3>
+        <span class="line-price" data-line-price>—</span>
+        <button class="text-button" type="button" data-remove-photo>Убрать</button>
+      </div>
+      <fieldset class="photo-fields">
+        <legend class="sr-only" data-photo-legend></legend>
+        <label>Услуга<select name="service_id" required></select></label>
+        <label>Формат
+          <select name="preset">
+            <option value="10x15">10 × 15 см</option>
+            <option value="15x21">15 × 21 см</option>
+            <option value="21x29.7">А4</option>
+            <option value="custom">Свой размер</option>
+          </select>
+        </label>
+        <div class="size-fields" data-custom-size hidden>
+          <label>Ширина, см<input type="number" name="width_cm" min="0.01" step="0.01" value="10" required></label>
+          <label>Высота, см<input type="number" name="height_cm" min="0.01" step="0.01" value="15" required></label>
+        </div>
+        <label>Тираж<input type="number" name="quantity" min="1" step="1" value="1" required></label>
+        <label>Материал<select name="material"></select></label>
+        <fieldset class="option-fields" data-option-group hidden>
+          <legend>Оформление</legend>
+          <div data-options></div>
+        </fieldset>
+        <button class="text-button copy-settings" type="button" data-copy-settings hidden>Применить ко всем</button>
+      </fieldset>
+    </article>
+  </template>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/order_form.js' %}"></script>{% endblock %}

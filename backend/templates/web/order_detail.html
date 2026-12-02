@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Заказ {{ order.order_number }} · YouPhoto{% endblock %}
+{% block content %}
+  <article data-order-id="{{ order.id }}" data-order-detail>
+    <a class="back-link" href="{% url 'web:orders' %}">Все заказы</a>
+    <div class="title-row">
+      <h1>Заказ {{ order.order_number }}</h1>
+      <span class="status-chip" data-order-status="{{ order.status }}">{{ order.get_status_display }}</span>
+    </div>
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <section class="surface" aria-labelledby="history-title">
+          <h2 id="history-title">История заказа</h2>
+          <ol class="timeline" data-history>
+            {% for entry in order.history.all %}
+              <li>
+                <time datetime="{{ entry.changed_at|date:'c' }}">{{ entry.changed_at|date:"d.m.Y H:i" }}</time>
+                <strong>{{ entry.get_new_status_display }}</strong>
+                {% if entry.comment %}<p>{{ entry.comment }}</p>{% endif %}
+              </li>
+            {% empty %}
+              <li>Записей пока нет.</li>
+            {% endfor %}
+          </ol>
+        </section>
+
+        <section class="surface clarification" data-clarification
+                 {% if order.status != "NEEDS_CLARIFICATION" %}hidden{% endif %}>
+          <h2>Менеджер просит уточнение</h2>
+          <p data-clarification-comment>{{ order.clarification_comment }}</p>
+          <form class="form-stack" data-clarification-form>
+            {% csrf_token %}
+            <div class="field">
+              <label for="original-photo">Какую фотографию заменить</label>
+              <select name="photo_id" id="original-photo">
+                {% for photo in photos %}<option value="{{ photo.id }}">{{ photo.original_name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="replacement-photo">Новая фотография</label>
+              <input type="file" id="replacement-photo" name="file"
+                     accept=".jpg,.jpeg,.png,.heic,.heif,.tiff,.tif">
+            </div>
+            <div class="action-row">
+              <button type="submit" class="button" value="replace">Заменить фотографию</button>
+              <button type="submit" class="button secondary" value="agree">Согласен печатать как есть</button>
+            </div>
+            <p class="feedback" data-clarification-error role="status"></p>
+          </form>
+        </section>
+      </div>
+      <aside class="col-lg-5">
+        <section class="surface" aria-labelledby="pickup-title">
+          <h2 id="pickup-title">Самовывоз</h2>
+          <dl class="facts">
+            <div><dt>Салон</dt><dd>{{ order.pickup_salon.name }}</dd></div>
+            <div><dt>Адрес</dt><dd>{{ order.pickup_salon.address }}</dd></div>
+            <div><dt>Оплата при получении</dt><dd>{{ order.total_price }} ₽</dd></div>
+            <div data-pickup-code {% if order.status == "COMPLETED" %}hidden{% endif %}>
+              <dt>Код выдачи</dt>
+              <dd class="pickup-code">{% if order.status != "COMPLETED" %}{{ order.pickup_code }}{% endif %}</dd>
+            </div>
+          </dl>
+        </section>
+        <section class="surface files-panel" aria-labelledby="files-title">
+          <h2 id="files-title">Фотографии в заказе</h2>
+          <ul class="file-list" data-order-photos>
+            {% for photo in photos %}
+              <li><a href="{{ photo.download_url }}">{{ photo.original_name }}</a></li>
+            {% empty %}
+              <li>Файлы недоступны.</li>
+            {% endfor %}
+          </ul>
+        </section>
+      </aside>
+    </div>
+    <p class="toast-message" data-status-toast role="status" hidden></p>
+  </article>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/status_poller.js' %}"></script>{% endblock %}
