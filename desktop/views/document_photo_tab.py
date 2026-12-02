@@ -6,7 +6,6 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -19,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from desktop.hardware.dto import DocumentStandard, ImportedPhoto, PrintResult
 from desktop.presenters.document_photo_presenter import DocumentPhotoPresenter
+from desktop.views.choices import ChoiceBox
 from desktop.views.common import ActionRunner, WorkspacePage, plain_label
 
 
@@ -156,13 +156,13 @@ class DocumentPhotoTab(WorkspacePage):
         self.presenter = presenter
         self._quoted_for: tuple[DocumentStandard, int] | None = None
         self.canvas = CropCanvas()
-        self.standard = QComboBox()
+        self.standard = ChoiceBox()
         self.standard.setObjectName("documentStandard")
         for standard in DocumentStandard:
             self.standard.addItem(standard.label, str(standard))
         self.copies = QSpinBox()
         self.copies.setRange(1, 12)
-        self.printers = QComboBox()
+        self.printers = ChoiceBox()
         self.printers.setAccessibleName("Принтер")
         self.price = plain_label("—")
         self.price.setObjectName("documentPrice")

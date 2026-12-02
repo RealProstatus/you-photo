@@ -3,7 +3,6 @@
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFormLayout,
     QHBoxLayout,
     QLineEdit,
@@ -13,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from desktop.api_client.rest_client import RestApiClient
+from desktop.views.choices import ChoiceBox
 from desktop.views.common import ActionRunner, WorkspacePage
 
 ROLE_LABELS = {"MANAGER": "Менеджер", "ADMIN": "Администратор"}
@@ -33,10 +33,10 @@ class EmployeesTab(WorkspacePage):
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
         self.password.setPlaceholderText("Оставьте пустым, чтобы не менять пароль")
-        self.role = QComboBox()
+        self.role = ChoiceBox()
         for value, label in ROLE_LABELS.items():
             self.role.addItem(label, value)
-        self.salon = QComboBox()
+        self.salon = ChoiceBox()
         self.blocked = QCheckBox("Вход заблокирован")
         self.refresh_button = QPushButton("Обновить список")
         self.new_button = QPushButton("Новый сотрудник")

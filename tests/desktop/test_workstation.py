@@ -7,7 +7,7 @@ import pytest
 from apps.core.models import Order, PhotoFile, Service
 from PIL import Image
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QInputDialog, QMessageBox
+from PySide6.QtWidgets import QMessageBox
 
 from desktop.api_client.rest_client import ApiError, RestApiClient
 from desktop.hardware.dto import PrintResult
@@ -177,9 +177,8 @@ def test_admin_reassigns_and_confirms_catalog_rerouting(
     window.queue.table.selectRow(0)
     qtbot.waitUntil(lambda: window.queue.reassign_button.isEnabled(), timeout=8000)
     monkeypatch.setattr(
-        QInputDialog,
-        "getItem",
-        lambda *args: (next(label for label in args[3] if scenario.b.name in label), True),
+        "desktop.views.order_queue_tab.choose_item",
+        lambda *args: next(label for label in args[3] if scenario.b.name in label),
     )
     qtbot.mouseClick(window.queue.reassign_button, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: not runner.busy, timeout=8000)
