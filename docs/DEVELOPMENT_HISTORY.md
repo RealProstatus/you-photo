@@ -1,23 +1,54 @@
 # История разработки и журнал изменений проекта «YouPhoto» (Development History)
 
-**Основание**: `2_Структура проекта YouPhoto.pdf` (п. 1.2 «Вехи проекта», п. 2.2 «Структура команды», п. 3.1 «Управление конфигурацией — Git Flow», п. 3.2.1 «Журнал изменений»), `3_Функциональная спецификация.pdf`.
+Журнал фиксирует историю ветки `develop`, состояние модулей и проверки.
+Порядок работ, критерии вех и связь с четырьмя документами команды вынесены
+в [план разработки](DEVELOPMENT_PLAN.md).
 
-Данный документ фиксирует хронологическую историю разработки системы заказов городской сети фотосалонов **«YouPhoto»** по этапам (вехам MSF `M1–M6`), веткам **Git Flow** (`main`, `develop`, `feature/*`), коммитам и Pull Request'ам, а также план завершения оставшихся этапов.
+## 1. Состояние на 2 декабря 2026 года
 
----
+Проверенная база — [`origin/develop` на `38e06d6`](https://github.com/RealProstatus/you-photo/commit/38e06d6).
+Обновление документации подготовлено в локальной ветке `docs/specification-alignment`.
 
-## 1. Сводный статус по проектным вехам (MSF Milestones)
+| Веха | Плановая дата | Состояние |
+|---|---|---|
+| M1 · Концепция | 18.09.2026 | Концепция, структура проекта и границы первой очереди оформлены. |
+| M2 · Планирование | 09.10.2026 | Есть функциональная спецификация, UML и спецификация тестов. Перед разработкой контрактов открытые расхождения сверяются по плану. |
+| M3 · Серверная часть | 30.10.2026 | Частично. Доступны модели, миграции и инфраструктура Django. Нет сквозного цикла заказа с ценами, распределением и API. |
+| M4 · Разработка FTR1–FTR7 | 20.11.2026 | Не достигнута в проверенной ветке. Веб, Windows АРМ и оборудование пока на уровне пакетов-заготовок. |
+| M5 · Готовность к внедрению | 11.12.2026 | Подготовлен пакет E2E; приёмка, стенд и CI ещё не подтверждены. |
+| M6 · Внедрение и демо | 25.12.2026 | Релизного тега и поставки для пилота в проверенном репозитории нет. |
 
-| Веха | Наименование фазы (по «Структуре проекта») | Статус | Ключевые артефакты и результаты |
-|------|--------------------------------------------|--------|---------------------------------|
-| **M1** | Фаза выработки концепции | ✅ Завершена | Изучены и зафиксированы «Концепция проекта», «Структура проекта», сценарии `US-01..US-08`, рамки `FTR1–FTR7`. |
-| **M2** | Фаза планирования и архитектуры | ✅ Завершена | Изучена «Функциональная спецификация» и UML-диаграммы; разработаны архитектурные гайдлайны модулей `docs/guidelines/00..09`, регламент для ИИ-агентов [AGENTS.md](../AGENTS.md), схема БД, контракты `IBackendApi`, `IFileStorage`, `INotificationService`, `ICameraService`, `IPrinterService`. |
-| **M3** | Готовность серверной части (Этап 1) | 🔄 В процессе (ядро БД, Storage и Notifications готовы) | Реализованы доменные модели и миграции (`User`, `Salon`, `Equipment`, `Service`, `Order`, `OrderItem`, `PhotoFile`, `OrderStatusHistory`), модули `File Storage` (MinIO/S3, валидация `<= 50 МБ`, очистка через 30 дней) и `Notification Service` (`Apprise` + `TelegramBotBinder`). Ожидают завершения: `OrderService`, `RoutingService`, `PricingService`, `REST API v1`. |
-| **M4** | Окончание фазы разработки (`FTR1–FTR7`) | ⏳ Запланирована | Реализация клиентского веб-портала (`Модуль 4`: Django Templates + Bootstrap 5 + `StatusPollerJS`) и десктопного АРМ сотрудника (`Модули 5–6`: `PySide6` MVP, `UsbCameraService`, `DocumentCropper`, `WindowsPrinterService`). |
-| **M5** | Готовность к внедрению (Тестирование и DevOps) | 🔄 В процессе (готов пакет из 143 E2E-тестов) | Разработан полный набор из 143 сквозных приемочных тестов `tests/e2e/` (`Tier 1–4`) по всем `US-01..US-08`. Ожидают завершения: `deploy/` (`Docker Compose`, `Nginx`, `backup_db.sh`, `YouPhoto.spec`), `.github/workflows/ci.yml`, `tests/unit/`, `tests/integration/`, `tests/desktop/`. |
-| **M6** | Внедрение и релиз `v1.0.0` | ⏳ Запланирована | Финальный прогон `migrate`, `ruff`, `pytest`, документация по запуску Docker-контейнеров и `YouPhoto.exe`, слияние `develop -> main` с тегом `v1.0.0`. |
+### Состояние семи модулей
 
----
+| Модуль | Что есть в ветке | Что нужно для готовности |
+|---|---|---|
+| Backend Core | [Модели и проверки переходов](../backend/apps/core/models.py), миграция, Django Admin, бэкенд входа по email/телефону. | Сервисы расчёта, назначения и заказа, команда начального наполнения, REST API с проверками доступа. |
+| File Storage | [Валидация и хранилище](../backend/apps/storage/), локальный режим, MinIO и команда очистки. | Авторизованные загрузка и скачивание в жизненном цикле заказа, запуск очистки по расписанию и стендовая проверка. |
+| Notification Service | [Привязка Telegram, webhook и Apprise](../backend/apps/notifications/). | Интеграция профиля и изменений статуса, напоминания, TTL по спецификации тестов и проверка доставки на стенде. |
+| Client Web App | [Пакет-заготовка](../backend/apps/web/). | Регистрация, заказ, кабинет, опрос статуса, русские формы и ошибки. |
+| Employee Desktop App | [Пакеты-заготовки](../desktop/). | PySide6, клиент API, очереди, администрирование и выдача. |
+| Camera & Printer | [Пакет-заготовка](../desktop/hardware/), коды форматов в серверном перечислении. | USB-импорт, ручная рамка, Windows Spooler, эмуляторы и физический стенд. |
+| QA, Testing & DevOps | Шесть файлов [E2E](../tests/e2e/) с фикстурами, настройки Ruff и Pytest. | Покрытие по слоям, GitHub Actions, Docker Compose, Windows-сборка и приёмочные прогоны. |
+
+### Базовые проверки
+
+Локальный прогон выполнен на macOS с Python 3.12.9, Django 5.1.15, SQLite,
+`USE_MINIO=False` и `YOUPHOTO_HARDWARE_MOCK=True`, без реальных внешних сервисов.
+
+| Проверка | Результат |
+|---|---|
+| `python backend/manage.py check` | Системных ошибок Django нет. |
+| `makemigrations --check --dry-run` и `migrate` | Изменений схемы нет, миграции применились в новой SQLite. |
+| Smoke маршрутов Django | `/admin/` возвращает перенаправление на вход, привязка Telegram без авторизации — HTTP 401. `/` и `/api/v1/orders/` возвращают HTTP 404. |
+| `ruff check .` | Одна ошибка `EXE001` в `backend/manage.py`. У файла с shebang отсутствует исполняемый бит. |
+| `pytest` на исходной базе | 11 из 143 прошли, 132 упали. |
+| `pytest` после правок документации | 12 из 143 прошли, 131 упал. Дополнительно прошла проверка наличия `CHANGELOG.md` и `docs/DEPLOYMENT.md`. |
+
+Главные причины падений — отсутствующие маршруты входа и заказов, веб-страницы,
+модули АРМ/оборудования, команда `seed_initial_data` и конфигурации поставки.
+Часть E2E останавливается на предусловиях (например, на входе до проверки
+хранилища). Работа с PostgreSQL, MinIO, Telegram и физическим оборудованием
+подлежит отдельной стендовой проверке.
 
 ## 2. История и структура веток (Git Flow)
 
@@ -48,7 +79,7 @@ feature/*      ●    ●    ●    ●    ●   (PR в develop через --no-
 | Docs & Sync | `develop` | `4a07be6`, `decb999`, `6de73a7`, `72748cc` | Фиксация истории разработки, замена абсолютных локальных путей на относительные, уточнение ссылок. |
 | PR #4 (GitHub) | `Serebro1:develop` -> `develop` | `0f3e487` | Интеграция Этапа 1 (`Core`, `Storage`, `Notifications`, `E2E` и обновлённой документации) в `origin/develop`. |
 | PR #5 (GitHub) | `docs/agents-guidelines-and-history` -> `develop` | `270f7e2` | Добавление [AGENTS.md](../AGENTS.md), исключение `.codegraph/` в [`.gitignore`](../.gitignore) и актуализация `DEVELOPMENT_HISTORY.md`. |
-| PR #6 (GitHub) | `refactor/agents-code-standards` -> `develop` | *(текущий PR)* | Рефакторинг существующего кода (`config`, `core`, `storage`, `notifications`) под стандарты [AGENTS.md](../AGENTS.md): Google-style docstrings и комментарии на английском, строгая типизация и сохранение русских UI-строк (`S-USE-01`). |
+| PR #6 (GitHub) | `refactor/agents-code-standards` -> `develop` | `38e06d6` | Рефакторинг существующего кода (`config`, `core`, `storage`, `notifications`) под стандарты [AGENTS.md](../AGENTS.md): Google-style docstrings и комментарии на английском, строгая типизация и сохранение русских UI-строк (`S-USE-01`). |
 ---
 
 ## 3. Подробное описание выполненных этапов разработки
@@ -85,7 +116,7 @@ feature/*      ●    ●    ●    ●    ●   (PR в develop через --no-
     - `Salon` — филиал сети с признаком активности (`is_active`), загрузкой, тарифом доставки и проверками `can_fulfill(item)` / `can_fulfill_order(order)`.
     - `Equipment` — печатное оборудование салона с проверкой максимальных габаритов печати `supports_format(width_cm, height_cm)` (включая поворот листа на 90°) и признаком исправности `is_operational`.
     - `Service` — справочник услуг с базовой ценой, тарифом за кв. см, допустимыми материалами и опциями оформления.
-    - `Order`, `OrderItem`, `PhotoFile`, `OrderStatusHistory` — модели заказа, позиций, метаданных файлов и неизменяемого журнала истории переходов статусов.
+    - `Order`, `OrderItem`, `PhotoFile`, `OrderStatusHistory` — модели заказа, позиций, метаданных файлов и журнала истории переходов статусов.
   - Бэкенд аутентификации как по `email`, так и по `phone` с проверкой блокировки аккаунта ([backend/apps/core/backends.py](../backend/apps/core/backends.py), требования `U-C-02`, `U-A-03`).
   - Административная панель Django ([backend/apps/core/admin.py](../backend/apps/core/admin.py)).
 
@@ -133,20 +164,9 @@ feature/*      ●    ●    ●    ●    ●   (PR в develop через --no-
 
 ---
 
-## 4. Дорожная карта оставшихся этапов (от актуальной ветки `develop`)
+## 4. Следующие работы
 
-При продолжении разработки от актуального состояния ветки `develop` (после **PR #4** `0f3e487` и текущего PR по `AGENTS.md`) выполняются следующие этапы по [09_GIT_FLOW_AND_PR_HISTORY.md](guidelines/09_GIT_FLOW_AND_PR_HISTORY.md):
-
-1. **Завершение Этапа 1 (Сервисы ядра и REST API v1):**
-   - Реализация сервисного слоя `backend/apps/core/services/` (`PricingService`, `RoutingService`, `OrderService`) и management-команды `seed_initial_data`.
-   - Ветка `feature/US-03-rest-api-v1` -> реализация `backend/api/` (`serializers.py`, `permissions.py`, `views.py`, `urls.py`) -> PR в `develop`.
-2. **Этап 2 (Клиентское веб-приложение — Модуль 4):**
-   - Ветка `feature/US-01-US-04-US-08-client-web-portal` -> реализация `backend/apps/web/`, адаптивных шаблонов `backend/templates/` на Bootstrap 5 и скриптов `backend/static/js/status_poller.js` (опрос каждые 5 сек) -> PR в `develop`.
-3. **Этап 3 (Десктопное приложение сотрудника и Оборудование — Модули 5 и 6):**
-   - Ветка `feature/US-07-hardware-camera-printer` -> `desktop/hardware/` (`UsbCameraService`, `DocumentCropper`, `WindowsPrinterService`) -> PR в `develop`.
-   - Ветка `feature/US-03-US-05-US-06-desktop-client` -> `desktop/api_client/`, `desktop/presenters/`, `desktop/views/`, `desktop/main.py` -> PR в `develop`.
-4. **Этап 4 (Инфраструктура, Гайд по запуску контейнеров и `.exe`, Тесты — Модуль 7):**
-   - Ветка `feature/FTR-7-deploy-ci-and-run-guide` -> `deploy/` (`Dockerfile.backend`, `docker-compose.yml`, `nginx.conf`, `backup_db.sh`, `YouPhoto.spec`), `.github/workflows/ci.yml` и руководство по запуску Docker-контейнеров и сборке `YouPhoto.exe` -> PR в `develop`.
-   - Ветка `feature/US-01-US-08-qa-pytest-suite` -> `tests/unit/`, `tests/integration/`, `tests/desktop/` -> PR в `develop`.
-5. **Этап 5 (Релиз `v1.0.0` — Веха M6):**
-   - Финальная проверка `python backend/manage.py migrate`, `ruff check .`, `pytest` (100% зелёные тесты) и релизный PR в `main` с тегом `v1.0.0`.
+Начать с серверных сервисов и контрактных тестов для M3. После этого
+подключить REST API и вести веб и АРМ параллельно. Полный порядок,
+зависимости стенда, расхождения требований и критерии завершения приведены
+в [плане разработки](DEVELOPMENT_PLAN.md).
