@@ -146,6 +146,20 @@ class ChoiceBox(QComboBox):
                     max(self.width(), min(450, widest + 48)))
         self.view().setFixedWidth(width)
         super().showPopup()
+        view = self.view()
+        if not view.isVisible():
+            return
+        view.doItemsLayout()
+        popup = view.window()
+        frame_height = popup.height() - view.viewport().height()
+        visible_rows = min(self.count(), self.maxVisibleItems())
+        rows_height = sum(view.sizeHintForRow(row) for row in range(visible_rows))
+        screen = self.screen().availableGeometry()
+        height = min(rows_height + frame_height, screen.height())
+        if height > popup.height():
+            popup.resize(popup.width(), height)
+            top = max(screen.top(), min(popup.y(), screen.bottom() - height + 1))
+            popup.move(popup.x(), top)
 
 
 def choose_item(parent: QWidget, title: str, label: str, options: list[str]) -> str | None:
