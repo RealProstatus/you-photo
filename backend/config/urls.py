@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import importlib.util
 
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
+from django.db import DatabaseError, connection
+from django.http import JsonResponse
 from django.urls import include, path
 
 
@@ -17,7 +17,19 @@ def _module_exists(module_name: str) -> bool:
         return False
 
 
+def health(request: object) -> JsonResponse:
+    """Check that the application can reach its configured database."""
+    del request
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except DatabaseError:
+        return JsonResponse({"status": "unavailable"}, status=503)
+    return JsonResponse({"status": "ok"})
+
+
 urlpatterns = [
+    path("health/", health),
     path("admin/", admin.site.urls),
 ]
 
@@ -29,6 +41,3 @@ if _module_exists("api.urls"):
 
 if _module_exists("apps.web.urls"):
     urlpatterns.append(path("", include("apps.web.urls")))
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

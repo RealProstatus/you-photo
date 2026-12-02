@@ -60,3 +60,16 @@ class TelegramBindingToken(models.Model):
         """Return a human-readable representation of the binding token."""
         status_label = "использован" if self.is_used else "активен"
         return f"Токен привязки для {self.user} ({status_label})"
+
+
+class OrderNotification(models.Model):
+    """Durable status notification created in the same transaction as the order change."""
+
+    order = models.ForeignKey("core.Order", on_delete=models.CASCADE)
+    old_status = models.CharField(max_length=32)
+    new_status = models.CharField(max_length=32)
+    comment = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    delivered_at = models.DateTimeField(null=True, blank=True)

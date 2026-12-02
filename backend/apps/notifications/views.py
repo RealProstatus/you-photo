@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+from hmac import compare_digest
 from typing import Any
 
+from django.conf import settings
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.enums import UserRole
 from apps.notifications.services import TelegramBotBinder
 
 
@@ -31,6 +35,12 @@ class TelegramWebhookView(APIView):
             JSON response indicating whether the Telegram account was bound.
         """
         del args, kwargs
+        secret = settings.TELEGRAM_WEBHOOK_SECRET
+        token = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if (secret and not compare_digest(secret.encode(), token.encode())) or (
+            not secret and not settings.DEBUG
+        ):
+            raise PermissionDenied("Обработчик Telegram недоступен.")
         payload = request.data if isinstance(request.data, dict) else {}
         message = payload.get("message") or payload.get("edited_message")
 
@@ -128,11 +138,8 @@ class TelegramBindLinkView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def _issue_link(self, request: Request) -> Response:
-        if getattr(request.user, "is_blocked", False):
-            return Response(
-                {"detail": "Учетная запись заблокирована."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        if request.user.role != UserRole.CLIENT or request.user.is_blocked:
+            raise PermissionDenied("Привязка Telegram доступна клиенту.")
         binder = TelegramBotBinder()
         binding_token = binder.create_binding_token(request.user)
         link = f"https://t.me/{binder.bot_username}?start={binding_token.token}"
@@ -143,6 +150,7 @@ class TelegramBindLinkView(APIView):
                 "token": binding_token.token,
             },
             status=status.HTTP_200_OK,
+            headers={"Cache-Control": "private, no-store"},
         )
 
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
