@@ -16,6 +16,24 @@ from desktop.views.main_window import MainWindow
 STYLE = """
 QWidget { background: #f5f7f6; color: #172826; }
 QWidget#workspaceHeader { font-size: 19px; font-weight: 600; padding: 8px; }
+QTabWidget#workspaceTabs::pane { border: 0; background: transparent; }
+QTabWidget#workspaceTabs::tab-bar { alignment: left; }
+QTabBar#workspaceTabBar { background: transparent; }
+QTabBar#workspaceTabBar::tab {
+    background: #e9f0ed;
+    color: #233d36;
+    border: 1px solid #cddcd6;
+    border-radius: 8px;
+    margin-right: 6px;
+    padding: 7px 13px;
+}
+QTabBar#workspaceTabBar::tab:hover { background: #e0ede7; border-color: #9db8b0; }
+QTabBar#workspaceTabBar::tab:selected {
+    background: #d7eee5;
+    color: #174f42;
+    border-color: #82ad9e;
+}
+QTabBar#workspaceTabBar::tab:focus { border-color: #216759; }
 QGroupBox { font-weight: 600; border: 1px solid #d5dfdc; border-radius: 7px; margin-top: 12px; }
 QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 3px; }
 QPushButton { background: #e4efec; border: 1px solid #afc8c0; padding: 6px 12px; border-radius: 5px; }
