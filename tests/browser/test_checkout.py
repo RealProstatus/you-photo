@@ -20,30 +20,6 @@ expect = playwright.expect
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture(scope="module", params=("chromium", "firefox", "webkit"))
-def browser(request):
-    with playwright.sync_playwright() as session:
-        engine = getattr(session, request.param)
-        browser = engine.launch()
-        try:
-            yield browser
-        finally:
-            browser.close()
-
-
-@pytest.fixture(params=((1280, 720), (1920, 1080)), ids=("1280x720", "1920x1080"))
-def desktop_page(request, browser, settings):
-    settings.SECURE_SSL_REDIRECT = False
-    settings.SESSION_COOKIE_SECURE = False
-    settings.CSRF_COOKIE_SECURE = False
-    width, height = request.param
-    context = browser.new_context(viewport={"width": width, "height": height}, locale="ru-RU")
-    try:
-        yield context.new_page()
-    finally:
-        context.close()
-
-
 def assert_desktop_layout(page):
     expect(page.locator("html")).to_have_attribute("lang", "ru")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -91,8 +67,7 @@ def upload_mixed_batch(page):
     )
 
 
-def test_customer_checkout_on_desktop(desktop_page, live_server, scenario):
-    page = desktop_page
+def checkout(page, server_url: str, pickup_id: str) -> str:
     errors = []
     failed_responses = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -102,7 +77,7 @@ def test_customer_checkout_on_desktop(desktop_page, live_server, scenario):
             failed_responses.append(f"{response.status} {response.url}")
 
     page.on("response", record_failed_response)
-    register_and_sign_in(page, live_server.url)
+    register_and_sign_in(page, server_url)
     page.get_by_role("link", name="Оформить заказ").click()
     expect(page.get_by_role("heading", name="Новый заказ")).to_be_visible()
     pickup = page.get_by_label("Салон выдачи")
@@ -114,7 +89,7 @@ def test_customer_checkout_on_desktop(desktop_page, live_server, scenario):
     expect(page.locator("[data-order-total]")).to_contain_text("50,00")
     expect(confirm).to_be_disabled()
 
-    pickup.select_option(value=str(scenario.a.pk))
+    pickup.select_option(value=pickup_id)
     first_photo = page.locator(".photo-row").first
     first_photo.get_by_label("Тираж").fill("2")
     first_photo.get_by_label("Рамка").check()
@@ -133,7 +108,26 @@ def test_customer_checkout_on_desktop(desktop_page, live_server, scenario):
     assert not errors, errors
     assert not failed_responses, failed_responses
 
-    order_id = page.locator("[data-order-id]").get_attribute("data-order-id")
+    return page.locator("[data-order-id]").get_attribute("data-order-id")
+
+
+@pytest.mark.parametrize("engine", ("chromium", "firefox", "webkit"))
+@pytest.mark.parametrize("size", ((1280, 720), (1920, 1080)), ids=("1280x720", "1920x1080"))
+def test_customer_checkout_on_desktop(engine, size, live_server, scenario, settings):
+    settings.SECURE_SSL_REDIRECT = False
+    settings.SESSION_COOKIE_SECURE = False
+    settings.CSRF_COOKIE_SECURE = False
+    width, height = size
+
+    # Keep Django's ORM and fixtures outside the event loop used by Playwright's sync API.
+    with playwright.sync_playwright() as session:
+        browser = getattr(session, engine).launch()
+        try:
+            page = browser.new_page(viewport={"width": width, "height": height}, locale="ru-RU")
+            order_id = checkout(page, live_server.url, str(scenario.a.pk))
+        finally:
+            browser.close()
+
     order = Order.objects.get(pk=order_id)
     assert order.client.pdn_consent_at is not None
     assert order.pickup_salon == scenario.a
