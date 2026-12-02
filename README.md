@@ -6,7 +6,7 @@
 
 ## 🏗️ Архитектура и состав модулей
 
-Система разделена на **7 модулей** в соответствии с `system_overview.puml` и функциональной спецификацией (`FTR1–FTR7`, сценарии `US-01..US-08`):
+Целевая архитектура первой очереди включает семь модулей по функциональной спецификации (`FTR1–FTR7`, сценарии `US-01–US-08`). Таблица показывает назначение и целевые пути модулей.
 
 | № | Модуль | Технологический стек | Путь в репозитории | Гайдлайн разработки |
 |---|--------|----------------------|--------------------|---------------------|
@@ -25,34 +25,42 @@
 
 ---
 
-## 📁 Структура файловой базы
+## Текущее состояние
 
-```text
-you-photo/
-├── .env.example                 # Шаблон переменных окружения
-├── .gitignore                   # Исключения Git (вкл. секреты по 152-ФЗ)
-├── pyproject.toml               # Конфигурация PyTest и Ruff
-├── requirements.txt             # Зависимости серверной части и тестов
-├── requirements-desktop.txt     # Зависимости Windows-клиента сотрудника (PySide6)
-├── docs/
-│   └── guidelines/              # Детальные гайдлайны по каждому из 7 модулей
-├── backend/                     # Серверная часть и веб-приложение клиента (Django)
-│   ├── manage.py
-│   ├── config/                  # Настройки Django, URL-маршрутизация, WSGI/ASGI
-│   ├── api/                     # REST API (IBackendApi) для Веб-поллинга и Desktop АРМ
-│   ├── apps/
-│   │   ├── core/                # Модуль 1: Модели (User, Salon, Equipment, Service, Order...) и сервисы (OrderService, RoutingService, PricingService)
-│   │   ├── storage/             # Модуль 2: IFileStorage, MinioFileStorage, FileValidator, RetentionCleanupJob (30 дней)
-│   │   ├── notifications/       # Модуль 3: INotificationService, AppriseNotificationService, TelegramBotBinder
-│   │   └── web/                 # Модуль 4: AuthController, OrderWebController, OrderDraftForm
-│   ├── templates/               # Шаблоны Bootstrap 5 (Русский интерфейс S-USE-01)
-│   └── static/                  # CSS и JS (StatusPollerJS — опрос каждые 5 сек)
-├── desktop/                     # Десктопное приложение сотрудника (Windows / PySide6)
-│   ├── main.py                  # Точка входа YouPhoto.exe
-│   ├── api_client/              # RestApiClient (реализация IBackendApi по HTTPS/JSON)
-│   ├── presenters/              # OrderQueuePresenter, DocumentPhotoPresenter, SalonAdminPresenter
-│   ├── views/                   # MainWindow и вкладки очереди, фото на документы, справочников
-│   └── hardware/                # Модули 6 и 7: UsbCameraService, DocumentCropper, WindowsPrinterService
-├── deploy/                      # Docker, Docker Compose, Nginx, скрипты бэкапа БД
-└── tests/                       # Автотесты PyTest (unit, integration US-01..US-08, desktop, security)
+В `develop` доступны модели и миграции Django, административная панель,
+файловое хранилище, команда очистки и маршруты привязки Telegram.
+Сервисный слой заказов, REST API заказов, клиентский сайт, АРМ Windows,
+подключение оборудования и поставка на стенд остаются в работе.
+
+- [История разработки и результаты проверок](docs/DEVELOPMENT_HISTORY.md)
+- [План разработки и матрица приёмки](docs/DEVELOPMENT_PLAN.md)
+- [Подготовка стенда и развёртывание](docs/DEPLOYMENT.md)
+
+## Локальный запуск
+
+Из корня репозитория в терминале macOS или Linux. Требуется Python 3.11+.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+export USE_SQLITE=True USE_MINIO=False
+python backend/manage.py migrate
+python backend/manage.py check
+python backend/manage.py runserver
 ```
+
+Django Admin доступен по `http://127.0.0.1:8000/admin/`. Для входа можно
+создать локальную учётную запись командой `python backend/manage.py createsuperuser`.
+Клиентский портал по `/` ещё предстоит подключить. Используйте синтетические
+данные. Для остальных настроек см. [шаблон окружения](.env.example).
+
+```bash
+ruff check .
+python backend/manage.py makemigrations --check --dry-run
+pytest
+```
+
+Тесты в `tests/e2e/` описывают первую очередь, включая ещё не реализованные
+модули. Локальный прогон фиксирует базовую линию разработки.
+Критерии полноценной приёмки приведены в [плане](docs/DEVELOPMENT_PLAN.md#матрица-приёмки).
