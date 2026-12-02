@@ -1,0 +1,63 @@
+"""Start the Windows employee app using the configured backend."""
+
+import logging
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from dotenv import load_dotenv
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+
+from desktop.api_client.rest_client import ApiError, RestApiClient
+from desktop.views.common import ActionRunner
+from desktop.views.login_dialog import LoginDialog
+from desktop.views.main_window import MainWindow
+
+STYLE = """
+QWidget { background: #f5f7f6; color: #172826; }
+QWidget#workspaceHeader { font-size: 19px; font-weight: 600; padding: 8px; }
+QGroupBox { font-weight: 600; border: 1px solid #d5dfdc; border-radius: 7px; margin-top: 12px; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 3px; }
+QPushButton { background: #e4efec; border: 1px solid #afc8c0; padding: 6px 12px; border-radius: 5px; }
+QPushButton:hover { background: #d3e6e0; }
+QPushButton:disabled { color: #687571; background: #edf0ef; border-color: #d9e0de; }
+QPushButton#loginButton { background: #216759; color: white; font-weight: 600; }
+QLineEdit, QComboBox, QSpinBox { background: white; padding: 5px; }
+QTextEdit, QTableWidget, QListWidget { background: white; }
+QHeaderView::section { background: #e4efec; padding: 5px; }
+QLabel#feedback { padding: 3px; }
+"""
+
+
+def main() -> int:
+    """Initialize Qt, authenticate an employee and start their workstation."""
+    app_directory = (
+        Path(sys.executable).parent if getattr(sys, "frozen", False)
+        else Path(__file__).resolve().parents[1]
+    )
+    load_dotenv(app_directory / ".env")
+    logging.basicConfig(level=logging.INFO)
+    app = QApplication(sys.argv)
+    app.setApplicationName("YouPhoto")
+    app.setStyleSheet(STYLE)
+    try:
+        api = RestApiClient()
+    except (ApiError, ValueError):
+        QMessageBox.critical(None, "YouPhoto", "Проверьте адрес сервера HTTPS в настройках.")
+        return 2
+    runner = ActionRunner(app)
+    login = LoginDialog(api, runner)
+    if login.exec() != QDialog.DialogCode.Accepted:
+        runner.wait()
+        return 0
+    with TemporaryDirectory(prefix="youphoto-arm-") as scratch:
+        window = MainWindow(api, runner, Path(scratch))
+        window.show()
+        try:
+            return app.exec()
+        finally:
+            runner.wait()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
