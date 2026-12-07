@@ -41,6 +41,25 @@ QPushButton { background: #e4efec; border: 1px solid #afc8c0; padding: 6px 12px;
 QPushButton:hover { background: #d3e6e0; }
 QPushButton:disabled { color: #687571; background: #edf0ef; border-color: #d9e0de; }
 QPushButton#loginButton { background: #216759; color: white; font-weight: 600; }
+QCheckBox#paidInSalon {
+    background: #e9f2ee;
+    color: #233d36;
+    border: 1px solid #86a79b;
+    border-radius: 6px;
+    padding: 6px 9px;
+    spacing: 9px;
+    font-weight: 600;
+}
+QCheckBox#paidInSalon:checked { background: #d3eee2; border-color: #3a7d6d; }
+QCheckBox#paidInSalon:focus { border-color: #216759; }
+QCheckBox#paidInSalon:disabled { background: #eef3f1; color: #4d635c; border-color: #a4b9b1; }
+QCheckBox#paidInSalon::indicator { width: 17px; height: 17px; }
+QCheckBox#paidInSalon::indicator:unchecked {
+    background: white;
+    border: 1px solid #537d6e;
+    border-radius: 3px;
+}
+QCheckBox#paidInSalon::indicator:unchecked:disabled { background: #f5f8f6; border-color: #849b92; }
 QLineEdit, QComboBox, QSpinBox { background: white; padding: 5px; }
 QTextEdit, QTableWidget, QListWidget { background: white; }
 QHeaderView::section { background: #e4efec; padding: 5px; }

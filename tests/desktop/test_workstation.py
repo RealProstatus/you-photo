@@ -7,11 +7,11 @@ import pytest
 from apps.core.models import Order, PhotoFile, Service, User
 from PIL import Image
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QLabel, QMessageBox
+from PySide6.QtWidgets import QDialog, QLabel, QMessageBox, QStyle, QStyleOptionButton
 
 from desktop.api_client.rest_client import ApiError, RestApiClient
 from desktop.hardware.dto import PrintResult
-from desktop.main import _run_sessions
+from desktop.main import STYLE, _run_sessions
 from desktop.presenters.order_queue_presenter import OrderQueuePresenter
 from desktop.views.common import ActionRunner
 from desktop.views.login_dialog import LoginDialog
@@ -201,6 +201,7 @@ def test_queue_hides_pickup_code_and_requires_accessible_photos(qtbot, tmp_path)
     queue = window.queue
     queue._show_order(order)
     assert "123456" not in queue.detail.text()
+    assert queue.paid.isVisible() and not queue.paid.isEnabled()
     assert not queue.download_button.isEnabled() and not queue.print_button.isEnabled()
 
     queue._show_order({**order, "assigned_salon_id": "pickup"})
@@ -313,10 +314,13 @@ def test_walk_in_ui_cancel_offline_printer_retry_and_handover(
         source.save(cropped)
     api = _client(live_server, scenario.manager_a)
     window, runner = _window(qtbot, api, tmp_path)
+    window.setStyleSheet(STYLE)
+    window.resize(window.minimumSize())
     window.printer.mock_online = False
     tab = window.documents
     window.tabs.setCurrentWidget(tab)
     qtbot.waitUntil(lambda: tab.printers.count() == 1 and not runner.busy, timeout=8000)
+    assert not tab.paid.visibleRegion().isEmpty() and not tab.paid.isEnabled()
     tab._import(str(cropped))
     qtbot.waitUntil(lambda: tab.presenter.photo is not None and not runner.busy, timeout=8000)
     imported = Path(tab.presenter.photo.local_file_path)
@@ -342,7 +346,14 @@ def test_walk_in_ui_cancel_offline_printer_retry_and_handover(
     qtbot.mouseClick(tab.printed_button, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: tab.paid.isEnabled(), timeout=8000)
     assert f"Код выдачи: {order.pickup_code}" in tab.order_summary.text()
-    tab.paid.setChecked(True)
+    assert not tab.complete_button.isEnabled()
+    payment_option = QStyleOptionButton()
+    tab.paid.initStyleOption(payment_option)
+    indicator = tab.paid.style().subElementRect(
+        QStyle.SubElement.SE_CheckBoxIndicator, payment_option, tab.paid
+    )
+    qtbot.mouseClick(tab.paid, Qt.MouseButton.LeftButton, pos=indicator.center())
+    assert tab.paid.isChecked() and tab.complete_button.isEnabled()
     qtbot.mouseClick(tab.complete_button, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: "Заказ выдан" in tab.feedback.text(), timeout=8000)
     order.refresh_from_db()

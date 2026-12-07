@@ -181,6 +181,7 @@ class DocumentPhotoTab(WorkspacePage):
         self.complete_button = QPushButton("Выдать сейчас")
         self.reset_button = QPushButton("Отменить черновик")
         self.paid = QCheckBox("Оплачено в салоне")
+        self.paid.setObjectName("paidInSalon")
         self.order_summary = plain_label(wrap=True)
         self.order_summary.setObjectName("documentOrderSummary")
 
