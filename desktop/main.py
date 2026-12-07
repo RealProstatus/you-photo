@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from dotenv import load_dotenv
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from desktop.api_client.rest_client import ApiError, RestApiClient
@@ -47,6 +48,24 @@ QLabel#feedback { padding: 3px; }
 """
 
 
+def _run_sessions(app: QApplication, api: RestApiClient) -> int:
+    while True:
+        runner = ActionRunner()
+        with TemporaryDirectory(prefix="youphoto-arm-") as scratch:
+            try:
+                if LoginDialog(api, runner).exec() != QDialog.DialogCode.Accepted:
+                    return 0
+                window = MainWindow(api, runner, Path(scratch))
+                window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+                window.show()
+                exit_code = app.exec()
+            finally:
+                runner.wait()
+                api.logout()
+        if not window.logout_requested:
+            return exit_code
+
+
 def main() -> int:
     """Initialize Qt, authenticate an employee and start their workstation."""
     app_directory = (
@@ -63,18 +82,7 @@ def main() -> int:
     except (ApiError, ValueError):
         QMessageBox.critical(None, "YouPhoto", "Проверьте адрес сервера HTTPS в настройках.")
         return 2
-    runner = ActionRunner(app)
-    login = LoginDialog(api, runner)
-    if login.exec() != QDialog.DialogCode.Accepted:
-        runner.wait()
-        return 0
-    with TemporaryDirectory(prefix="youphoto-arm-") as scratch:
-        window = MainWindow(api, runner, Path(scratch))
-        window.show()
-        try:
-            return app.exec()
-        finally:
-            runner.wait()
+    return _run_sessions(app, api)
 
 
 if __name__ == "__main__":

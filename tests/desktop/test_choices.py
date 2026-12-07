@@ -24,6 +24,7 @@ def test_long_selection_and_popup_wrap_within_the_screen(qtbot):
     choice.showPopup()
     qtbot.waitUntil(choice.view().isVisible)
     assert choice.view().width() <= choice.screen().availableGeometry().width()
+    assert choice.view().sizeHintForRow(0) <= choice.fontMetrics().height() + 7
     assert choice.view().sizeHintForRow(1) > choice.view().sizeHintForRow(0)
     last = choice.model().index(2, 0)
     assert choice.view().visualRect(last).bottom() <= choice.view().viewport().rect().bottom()

@@ -5,15 +5,18 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QFormLayout,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QVBoxLayout,
+    QWidget,
 )
 
-from desktop.api_client.rest_client import RestApiClient
+from desktop.api_client.rest_client import ApiError, RestApiClient
 from desktop.views.choices import ChoiceBox
-from desktop.views.common import ActionRunner, WorkspacePage
+from desktop.views.common import ActionRunner, WorkspacePage, plain_label
 
 ROLE_LABELS = {"MANAGER": "Менеджер", "ADMIN": "Администратор"}
 
@@ -32,7 +35,7 @@ class EmployeesTab(WorkspacePage):
         self.phone = QLineEdit()
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
-        self.password.setPlaceholderText("Оставьте пустым, чтобы не менять пароль")
+        self.password.setPlaceholderText("От 8 до 128 символов")
         self.role = ChoiceBox()
         for value, label in ROLE_LABELS.items():
             self.role.addItem(label, value)
@@ -42,28 +45,45 @@ class EmployeesTab(WorkspacePage):
         self.new_button = QPushButton("Новый сотрудник")
         self.save_button = QPushButton("Сохранить сотрудника")
         actions = QHBoxLayout()
-        for button in (self.refresh_button, self.new_button):
-            actions.addWidget(button)
+        actions.addWidget(self.refresh_button)
+        actions.addWidget(self.new_button)
         self.layout.addLayout(actions)
         self.layout.addWidget(self.accounts, 1)
-        form = QFormLayout()
-        for label, widget in (
-            ("Имя", self.name),
-            ("Электронная почта", self.email),
-            ("Телефон", self.phone),
-            ("Пароль", self.password),
-            ("Роль", self.role),
-            ("Салон", self.salon),
-            ("Доступ", self.blocked),
+        form_widget = QWidget()
+        form_widget.setMaximumWidth(640)
+        form = QFormLayout(form_widget)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        self._field_errors = {}
+        for key, label, widget in (
+            ("name", "Имя", self.name),
+            ("email", "Электронная почта", self.email),
+            ("phone", "Телефон", self.phone),
+            ("password", "Пароль", self.password),
+            ("role", "Роль", self.role),
+            ("salon_id", "Салон", self.salon),
         ):
-            form.addRow(label, widget)
-        self.layout.addLayout(form)
+            caption = QLabel(label)
+            caption.setBuddy(widget)
+            field = QVBoxLayout()
+            field.setSpacing(2)
+            field.addWidget(widget)
+            error = plain_label(wrap=True)
+            error.setObjectName(f"employeeError_{key}")
+            error.setAccessibleName(f"Ошибка поля «{label}»")
+            error.setStyleSheet("color: #a52b23;")
+            error.hide()
+            field.addWidget(error)
+            self._field_errors[key] = (widget, error)
+            form.addRow(caption, field)
+        form.addRow("Доступ", self.blocked)
+        self.layout.addWidget(form_widget)
         self.layout.addWidget(self.save_button)
         self.layout.addWidget(self.feedback)
 
         self.accounts.currentItemChanged.connect(self._select)
         self.role.currentIndexChanged.connect(self._role_changed)
-        self.refresh_button.clicked.connect(self.refresh)
+        self.refresh_button.clicked.connect(lambda: self.refresh())
         self.new_button.clicked.connect(self._new_employee)
         self.save_button.clicked.connect(self._save)
         self.runner.busy_changed.connect(self._buttons)
@@ -96,7 +116,6 @@ class EmployeesTab(WorkspacePage):
                         selected_item = item
                 self.accounts.setCurrentItem(selected_item)
             self._select(selected_item)
-            self.message("")
 
         self.run(lambda: (self.api.list_users(), self.api.list_salons()), loaded)
 
@@ -104,28 +123,61 @@ class EmployeesTab(WorkspacePage):
         self.salon.setEnabled(self.role.currentData() == "MANAGER")
 
     def _buttons(self, busy: bool) -> None:
-        self.accounts.setEnabled(not busy)
-        self.new_button.setEnabled(not busy)
-        self.refresh_button.setEnabled(not busy)
-        self.save_button.setEnabled(not busy)
+        for widget in (self.accounts, self.refresh_button, self.new_button, self.save_button):
+            widget.setEnabled(not busy)
 
     def _new_employee(self) -> None:
-        self.accounts.setCurrentItem(None)
+        with QSignalBlocker(self.accounts):
+            self.accounts.setCurrentRow(-1)
+            self.accounts.clearSelection()
         self._select(None)
         self.name.setFocus()
 
     def _select(self, current: QListWidgetItem | None, _previous=None) -> None:
+        self._clear_errors()
+        self.message("")
         employee = current.data(Qt.ItemDataRole.UserRole) if current else {}
         self.name.setText(employee.get("name", ""))
         self.email.setText(employee.get("email", ""))
         self.phone.setText(employee.get("phone") or "")
         self.password.clear()
+        self.password.setPlaceholderText(
+            "Оставьте пустым, чтобы не менять пароль" if current else "От 8 до 128 символов"
+        )
         self.role.setCurrentIndex(self.role.findData(employee.get("role", "MANAGER")))
         self.salon.setCurrentIndex(max(0, self.salon.findData(employee.get("salon_id"))))
         self.blocked.setChecked(employee.get("is_blocked", False))
         self._role_changed()
 
+    def _clear_errors(self) -> None:
+        for widget, label in self._field_errors.values():
+            widget.setAccessibleDescription("")
+            label.clear()
+            label.hide()
+
+    def _save_failed(self, error: Exception) -> None:
+        if not isinstance(error, ApiError) or not isinstance(error.details, dict):
+            self.error(error)
+            return
+        first_invalid = None
+        for key, (widget, label) in self._field_errors.items():
+            messages = error.details.get(key)
+            if not messages:
+                continue
+            text = "\n".join(map(str, messages)) if isinstance(messages, list) else str(messages)
+            widget.setAccessibleDescription(text)
+            label.setText(text)
+            label.show()
+            if first_invalid is None:
+                first_invalid = widget
+        if first_invalid is None:
+            self.error(error)
+        else:
+            self.message("Проверьте отмеченные поля.", error=True)
+            first_invalid.setFocus()
+
     def _save(self) -> None:
+        self._clear_errors()
         current = self.accounts.currentItem()
         employee = current.data(Qt.ItemDataRole.UserRole) if current else None
         role = self.role.currentData()
@@ -137,14 +189,9 @@ class EmployeesTab(WorkspacePage):
             "salon_id": self.salon.currentData() if role == "MANAGER" else None,
             "is_blocked": self.blocked.isChecked(),
         }
-        if role == "MANAGER" and not payload["salon_id"]:
-            self.message("Для менеджера выберите салон.", error=True)
-            return
-        if password := self.password.text():
+        password = self.password.text()
+        if password or employee is None:
             payload["password"] = password
-        elif employee is None:
-            self.message("Укажите пароль для нового сотрудника.", error=True)
-            return
         self.run(
             lambda: (
                 self.api.update_user(employee["id"], payload)
@@ -152,4 +199,5 @@ class EmployeesTab(WorkspacePage):
                 else self.api.create_user(payload)
             ),
             lambda result: self.refresh(result["id"]),
+            self._save_failed,
         )

@@ -4,13 +4,14 @@ from pathlib import Path
 from threading import get_ident
 
 import pytest
-from apps.core.models import Order, PhotoFile, Service
+from apps.core.models import Order, PhotoFile, Service, User
 from PIL import Image
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QDialog, QLabel, QMessageBox
 
 from desktop.api_client.rest_client import ApiError, RestApiClient
 from desktop.hardware.dto import PrintResult
+from desktop.main import _run_sessions
 from desktop.presenters.order_queue_presenter import OrderQueuePresenter
 from desktop.views.common import ActionRunner
 from desktop.views.login_dialog import LoginDialog
@@ -79,6 +80,80 @@ def test_staff_login_nonblocking_queue_and_restricted_client(
     assert runner.submit(get_ident, seen.append, pytest.fail)
     qtbot.waitUntil(lambda: bool(seen), timeout=3000)
     assert len(seen) == 1 and seen[0] != main_thread
+
+
+def test_logout_clears_session_and_loads_the_next_role(qapp, qtbot, live_server, scenario, monkeypatch):
+    api = RestApiClient(f"{live_server.url}/api/v1")
+    employees = iter((scenario.admin, scenario.manager_a))
+    titles = []
+
+    def sign_in(dialog):
+        assert not api.token and not api.user
+        assert not dialog.login_field.text() and not dialog.password.text()
+        api.login(next(employees).email, PASSWORD)
+        return QDialog.DialogCode.Accepted
+
+    def use_workstation():
+        window, = (
+            widget for widget in qapp.topLevelWidgets()
+            if isinstance(widget, MainWindow) and widget.isVisible()
+        )
+        qtbot.waitUntil(window.logout_button.isEnabled)
+        titles.append(window.windowTitle())
+        if window.employees is not None:
+            qtbot.mouseClick(window.logout_button, Qt.MouseButton.LeftButton)
+        else:
+            assert window.documents is not None
+            window.close()
+        return 0
+
+    monkeypatch.setattr(LoginDialog, "exec", sign_in)
+    monkeypatch.setattr(qapp, "exec", use_workstation)
+
+    assert _run_sessions(qapp, api) == 0
+    assert titles == ["YouPhoto · Администратор", "YouPhoto · Менеджер"]
+    assert not api.token and not api.user
+
+
+def test_new_employee_reports_input_errors_and_accepts_a_valid_password(
+    qtbot, live_server, scenario, tmp_path,
+):
+    window, runner = _window(qtbot, _client(live_server, scenario.admin), tmp_path)
+    employees = window.employees
+    window.tabs.setCurrentWidget(employees)
+    qtbot.waitUntil(lambda: not runner.busy)
+    employees.accounts.setCurrentRow(0)
+    assert employees.name.text()
+
+    qtbot.mouseClick(employees.new_button, Qt.MouseButton.LeftButton)
+    assert employees.accounts.currentItem() is None
+    assert not employees.name.text() and not employees.email.text() and not employees.password.text()
+    password_error = employees.findChild(QLabel, "employeeError_password")
+    email_error = employees.findChild(QLabel, "employeeError_email")
+    employees.name.setText("Новый менеджер")
+    employees.email.setText("invalid-email")
+    employees.phone.setText("+79990000007")
+    employees.salon.setCurrentIndex(employees.salon.findData(str(scenario.a.pk)))
+    employees.password.setText("short12")
+
+    qtbot.mouseClick(employees.save_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: password_error.isVisible() and email_error.isVisible())
+    assert "не менее 8 символов" in password_error.text()
+
+    email = "new-workstation-employee@example.test"
+    employees.email.setText(email)
+    password = "A" * 128
+    employees.password.setText(password + "A")
+    qtbot.mouseClick(employees.save_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: "не более 128 символов" in password_error.text())
+    assert email_error.isHidden()
+    assert not User.objects.filter(email=email).exists()
+
+    employees.password.setText(password)
+    qtbot.mouseClick(employees.save_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: not runner.busy and employees.accounts.currentItem() is not None)
+    assert User.objects.get(email=email).check_password(password)
+    assert password_error.isHidden()
 
 
 def test_load_failure_is_shown_and_refresh_recovers(qtbot, tmp_path):

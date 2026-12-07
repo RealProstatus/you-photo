@@ -3,7 +3,14 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QMainWindow,
+    QPushButton,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from desktop.api_client.rest_client import RestApiClient
 from desktop.hardware.camera_service import DocumentCropper, UsbCameraService
@@ -32,12 +39,19 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"YouPhoto · {role_label}")
         self.resize(1240, 850)
         self.setMinimumSize(940, 650)
+        self.logout_requested = False
 
         root = QWidget()
         layout = QVBoxLayout(root)
         header = plain_label(f"{user.get('name') or user.get('email', '')} · {role_label}")
         header.setObjectName("workspaceHeader")
-        layout.addWidget(header)
+        self.logout_button = QPushButton("Выйти")
+        self.logout_button.setObjectName("logoutButton")
+        self.logout_button.clicked.connect(self._logout)
+        header_layout = QHBoxLayout()
+        header_layout.addWidget(header, 1)
+        header_layout.addWidget(self.logout_button)
+        layout.addLayout(header_layout)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("workspaceTabs")
         tab_bar = self.tabs.tabBar()
@@ -98,8 +112,13 @@ class MainWindow(QMainWindow):
                 selected.refresh()
 
     def _resume_pending_tab(self, busy: bool) -> None:
+        self.logout_button.setEnabled(not busy)
         if not busy and self._pending_tab:
             QTimer.singleShot(0, self, lambda: self._tab_changed(self.tabs.currentIndex()))
+
+    def _logout(self) -> None:
+        self.logout_requested = True
+        self.close()
 
     def closeEvent(self, event) -> None:
         """Stop queue polling before the main event loop exits."""

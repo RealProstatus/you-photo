@@ -112,6 +112,13 @@ class RestApiClient:
         self.token = result["token"]
         return user
 
+    def logout(self) -> None:
+        """Clear the credentials and connections for this workstation session."""
+        self.token = ""
+        self.user = {}
+        self._session.cookies.clear()
+        self._session.close()
+
     def list_orders(self, filters: dict | None = None) -> list[dict]:
         """List the visible orders matching the current queue filters."""
         return self._api("GET", "orders/", params=filters)
