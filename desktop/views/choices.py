@@ -1,6 +1,8 @@
 """Shared, wrapping comboboxes and selection dialogs for the workstation."""
 
-from PySide6.QtCore import QPointF, Qt
+from math import ceil
+
+from PySide6.QtCore import QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen, QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QComboBox,
@@ -18,6 +20,8 @@ from PySide6.QtWidgets import (
 )
 
 _LABEL_INSETS = 36
+_ROW_SIDE_INSET = 12
+_ROW_VERTICAL_PADDING = 6
 
 
 def _wrapped_text(font: QFont, width: int, text: str) -> tuple[QTextLayout, float]:
@@ -39,25 +43,25 @@ class _ChoiceDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index):
         """Reserve as many lines as the option needs at the popup's width."""
         view = self.parent()
-        width = max(view.minimumWidth(), view.width())
-        _, height = _wrapped_text(option.font, width - 48, index.data() or "")
-        size = super().sizeHint(option, index)
-        size.setWidth(width)
-        size.setHeight(max(size.height(), round(height) + 12))
-        return size
+        width = view.viewport().width() if view.isVisible() else view.width()
+        _, height = _wrapped_text(option.font, width - 2 * _ROW_SIDE_INSET, index.data() or "")
+        return QSize(width, ceil(height) + _ROW_VERTICAL_PADDING)
 
     def paint(self, painter, option, index):
         """Paint a readable row with a rounded hover and keyboard selection."""
-        rect = option.rect.adjusted(3, 1, -3, -1)
+        rect = option.rect
         selected = option.state & (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver)
         painter.save()
         if selected:
             painter.setBrush(QColor("#e1f0eb"))
             painter.setPen(QPen(QColor("#b2d3c7")))
-            painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 6, 6)
+            painter.drawRoundedRect(rect.adjusted(3, 1, -4, -2), 5, 5)
         painter.setPen(QColor("#172826"))
-        text, height = _wrapped_text(option.font, rect.width() - 26, index.data() or "")
-        text.draw(painter, QPointF(rect.x() + 9, rect.y() + (rect.height() - height) / 2))
+        text, height = _wrapped_text(
+            option.font, rect.width() - 2 * _ROW_SIDE_INSET, index.data() or ""
+        )
+        origin = QPointF(rect.x() + _ROW_SIDE_INSET, rect.y() + (rect.height() - height) / 2)
+        text.draw(painter, origin)
         painter.restore()
 
 
@@ -71,6 +75,7 @@ class ChoiceBox(QComboBox):
         self.setMinimumContentsLength(12)
         self.setMaxVisibleItems(8)
         view = QListView(self)
+        view.setSpacing(0)
         view.setMouseTracking(True)
         view.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -156,7 +161,7 @@ class ChoiceBox(QComboBox):
         rows_height = sum(view.sizeHintForRow(row) for row in range(visible_rows))
         screen = self.screen().availableGeometry()
         height = min(rows_height + frame_height, screen.height())
-        if height > popup.height():
+        if height != popup.height():
             popup.resize(popup.width(), height)
             top = max(screen.top(), min(popup.y(), screen.bottom() - height + 1))
             popup.move(popup.x(), top)

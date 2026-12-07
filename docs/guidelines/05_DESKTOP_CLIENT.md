@@ -42,6 +42,7 @@ desktop/
 - Хранит `base_url` и `auth_token` (или сессию) текущего авторизованного сотрудника, а также профиль (`user_id`, `role`, `salon_id`).
 - Методы:
   - `login(login: str, password: str) -> dict`
+  - `logout() -> None` — очищает токен и профиль локального сеанса.
   - `list_orders(filters: dict = None) -> list[dict]`
   - `get_order(order_id: str) -> dict`
   - `create_document_order(payload: dict) -> dict`
@@ -65,6 +66,7 @@ desktop/
     - Может вручную назначать/переназначать салон-исполнитель (`U-A-05`);
     - Управляет списком салонов (добавление, скрытие, удаление, `U-A-02`), оборудованием и услугами всех салонов (`U-A-04`) и учетными записями сотрудников (`U-A-03`).
 - Запускает `QTimer` с интервалом **5000 мс** (`5 секунд`) для автоматического обновления очереди заказов (`OrderQueuePresenter.refresh_queue()`), выполняя требование `U-M-02` и `S-PERF-03` (`≤ 10 с`).
+- Кнопка «Выйти» доступна в обеих ролях. Она завершает локальный сеанс и открывает форму входа.
 
 ### 2.3. `OrderQueuePresenter` (`desktop/presenters/order_queue_presenter.py`)
 - `refresh_queue() -> list[dict]`: запрашивает список заказов через `RestApiClient`.

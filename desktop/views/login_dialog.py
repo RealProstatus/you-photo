@@ -14,7 +14,7 @@ class LoginDialog(QDialog):
         self.api = api
         self.runner = runner
         self.setWindowTitle("YouPhoto · Вход сотрудника")
-        self.setMinimumWidth(410)
+        self.setMinimumWidth(460)
         self.login_field = QLineEdit()
         self.login_field.setObjectName("employeeLogin")
         self.password = QLineEdit()
@@ -26,6 +26,8 @@ class LoginDialog(QDialog):
         self.feedback = plain_label(wrap=True)
         self.feedback.setAccessibleName("Результат входа")
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         form.addRow("&Телефон или почта", self.login_field)
         form.addRow("&Пароль", self.password)
         layout = QVBoxLayout(self)

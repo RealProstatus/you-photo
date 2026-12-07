@@ -9,6 +9,7 @@ from apps.core.services.accounts import (
     validate_password,
 )
 from django.contrib.auth import authenticate
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
@@ -67,14 +68,29 @@ class StaffInput(serializers.ModelSerializer):
     email = serializers.EmailField()
     phone = serializers.CharField(max_length=32)
     name = serializers.CharField(max_length=150)
-    password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
+    password = serializers.CharField(
+        max_length=128, trim_whitespace=False, write_only=True,
+        error_messages={
+            "blank": "Укажите пароль для нового сотрудника.",
+            "required": "Укажите пароль для нового сотрудника.",
+            "max_length": "Пароль должен содержать не более {max_length} символов.",
+        },
+    )
 
     class Meta:
         model = User
         fields = ("name", "email", "phone", "password", "role", "salon_id", "is_blocked")
 
+    def validate_password(self, value: str) -> str:
+        """Report password failures on the field alongside other input errors."""
+        try:
+            validate_password(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+        return value
+
     def validate(self, attrs: dict) -> dict:
-        """Require one salon for managers, unique contacts and valid passwords."""
+        """Require one salon for managers and unique contacts."""
         instance = self.instance
         role = attrs.get("role", getattr(instance, "role", None))
         salon = attrs.get("salon", getattr(instance, "salon", None))
@@ -88,8 +104,6 @@ class StaffInput(serializers.ModelSerializer):
             excluding=instance,
         )
         attrs.update(email=email, phone=phone)
-        if "password" in attrs:
-            validate_password(attrs["password"])
         return attrs
 
     def create(self, validated_data: dict) -> User:

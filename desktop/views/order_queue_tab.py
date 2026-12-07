@@ -97,6 +97,7 @@ class OrderQueueTab(WorkspacePage):
         self.code = QLineEdit()
         self.code.setMaxLength(12)
         self.paid = QCheckBox("Оплачено в салоне")
+        self.paid.setObjectName("paidInSalon")
         self.pickup_button = QPushButton("Подтвердить выдачу")
         self.reminder_button = QPushButton("Напомнить о выдаче")
 
